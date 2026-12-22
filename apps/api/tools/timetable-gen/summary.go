@@ -41,20 +41,21 @@ func summaryTable(services []ServiceData) string {
 		for _, p := range svc.ValidityPeriods {
 			periods = append(periods, formatPeriod(p))
 		}
-		first, last, fixed, shuttle := serviceSpan(svc)
+		first, last, fixed, shuttle, onDemand := serviceSpan(svc)
 		period := strings.Join(periods, "<br>")
 		days := summaryDays(svc)
 		rows = append(rows, row{
 			key: period + days + svc.ID,
-			text: fmt.Sprintf("| %s | %s | %s → %s | %s | %s | %d | %d |\n",
-				period, days, svc.From.DisplayName, svc.To.DisplayName, first, last, fixed, shuttle),
+			text: fmt.Sprintf("| %s | %s | %s → %s | %s | %s | %d | %d | %s |\n",
+				period, days, svc.From.DisplayName, svc.To.DisplayName, first, last, fixed, shuttle,
+				strings.Join(onDemand, "<br>")),
 		})
 	}
 	sort.Slice(rows, func(i, j int) bool { return rows[i].key < rows[j].key })
 
 	var b strings.Builder
-	b.WriteString("| 期間 | 運行日 | 区間 | 始発 | 終発 | 固定便 | シャトル区間 |\n")
-	b.WriteString("|---|---|---|---|---|---|---|\n")
+	b.WriteString("| 期間 | 運行日 | 区間 | 始発 | 終発 | 固定便 | シャトル区間 | 状況により増便 |\n")
+	b.WriteString("|---|---|---|---|---|---|---|---|\n")
 	for _, r := range rows {
 		b.WriteString(r.text)
 	}
@@ -87,8 +88,12 @@ func summaryDays(svc ServiceData) string {
 	return "期間中の毎日"
 }
 
-func serviceSpan(svc ServiceData) (first, last string, fixed, shuttle int) {
+func serviceSpan(svc ServiceData) (first, last string, fixed, shuttle int, onDemand []string) {
 	for _, seg := range svc.Segments {
+		if seg.OnDemand {
+			onDemand = append(onDemand, seg.StartTime+"〜"+seg.EndTime)
+			continue
+		}
 		if seg.SegmentType == "shuttle" {
 			shuttle++
 			continue
@@ -101,5 +106,5 @@ func serviceSpan(svc ServiceData) (first, last string, fixed, shuttle int) {
 			fixed++
 		}
 	}
-	return first, last, fixed, shuttle
+	return first, last, fixed, shuttle, onDemand
 }

@@ -1,6 +1,7 @@
 package main
 
 import (
+	"reflect"
 	"testing"
 )
 
@@ -188,5 +189,37 @@ func TestBuildSegments_ColumnAssignment(t *testing.T) {
 	}
 	if inbound[0].Times[0].Departure != "7:35" || inbound[0].Times[0].Arrival != "7:40" {
 		t.Errorf("inbound times: dep=%q arr=%q, want 7:35 7:40", inbound[0].Times[0].Departure, inbound[0].Times[0].Arrival)
+	}
+}
+
+func TestBuildSegments_OnDemandShuttleKeepsFixedTimes(t *testing.T) {
+	segs := []ExtractedSegment{
+		{Type: "fixed", Rows: [][]string{
+			{"8:00", "8:07", "8:17"},
+			{"8:09", "8:16", "8:26"},
+			{"8:42", "8:49", "8:59"},
+		}},
+		{Type: "shuttle", OnDemand: true, Note: "状況によりシャトル運行（約3～5分間隔）", Rows: [][]string{
+			{"8:09", "8:16", "8:26"},
+			{"8:42", "8:49", "8:59"},
+		}},
+	}
+	cond := SegmentCondition{Type: "dayType", Value: "weekday"}
+
+	for _, tc := range []struct {
+		depCol     int
+		start, end string
+	}{{0, "8:09", "8:42"}, {1, "8:16", "8:49"}} {
+		got := buildSegments(segs, cond, tc.depCol, tc.depCol+1)
+		if len(got) != 2 || len(got[0].Times) != 3 {
+			t.Fatalf("depCol %d: fixed times changed: %+v", tc.depCol, got)
+		}
+		want := ServiceSegment{
+			SegmentType: "shuttle", Condition: cond, StartTime: tc.start, EndTime: tc.end,
+			Interval: &Interval{Min: 3, Max: 5}, Note: "状況により", OnDemand: true,
+		}
+		if !reflect.DeepEqual(got[1], want) {
+			t.Errorf("depCol %d: got %+v, want %+v", tc.depCol, got[1], want)
+		}
 	}
 }

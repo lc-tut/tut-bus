@@ -306,6 +306,70 @@
           "arrival": "21:35"
         }
       ]
+    },
+    {
+      "segmentType": "shuttle",
+      "condition": {
+        "type": "specificPeriod",
+        "from": "2027-01-04",
+        "to": "2027-01-04"
+      },
+      "startTime": "8:16",
+      "endTime": "8:49",
+      "intervalRange": {
+        "min": 5,
+        "max": 10
+      },
+      "note": "状況により",
+      "onDemand": true
+    },
+    {
+      "segmentType": "shuttle",
+      "condition": {
+        "type": "specificPeriod",
+        "from": "2027-01-04",
+        "to": "2027-01-04"
+      },
+      "startTime": "9:56",
+      "endTime": "10:41",
+      "intervalRange": {
+        "min": 5,
+        "max": 10
+      },
+      "note": "状況により",
+      "onDemand": true
+    },
+    {
+      "segmentType": "shuttle",
+      "condition": {
+        "type": "specificPeriod",
+        "from": "2027-01-04",
+        "to": "2027-01-04"
+      },
+      "startTime": "16:46",
+      "endTime": "17:09",
+      "intervalRange": {
+        "min": 5,
+        "max": 10
+      },
+      "note": "状況により",
+      "onDemand": true
+    },
+    {
+      "segmentType": "shuttle",
+      "condition": {
+        "type": "specificPeriod",
+        "from": "2027-01-04",
+        "to": "2027-01-04"
+      },
+      "startTime": "19:00",
+      "endTime": "19:22",
+      "intervalRange": {
+        "min": 5,
+        "max": 10
+      },
+      "note": "状況により",
+      "onDemand": true
     }
   ]
 }

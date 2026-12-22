@@ -23,6 +23,7 @@ type ExtractedTable struct {
 // ExtractedSegment represents either a fixed (individual times) or shuttle (range) segment.
 // For fixed: Rows contains [col1, col2, col3] = [大学発, 駅着/駅発, 大学着]
 // For shuttle: StartTime/EndTime/IntervalMin/IntervalMax are set
+// For an on-demand shuttle: Rows holds the first and last row it covers, and Note the PDF text
 type ExtractedSegment struct {
 	Type        string     `json:"type"` // "fixed" | "shuttle"
 	Rows        [][]string `json:"rows,omitempty"`
@@ -31,6 +32,7 @@ type ExtractedSegment struct {
 	IntervalMin int        `json:"intervalMin,omitempty"`
 	IntervalMax int        `json:"intervalMax,omitempty"`
 	Note        string     `json:"note,omitempty"`
+	OnDemand    bool       `json:"onDemand,omitempty"`
 }
 
 // --- Output format (ServiceData) ---
@@ -63,6 +65,9 @@ type ServiceSegment struct {
 	EndTime     string           `json:"endTime,omitempty"`
 	Interval    *Interval        `json:"intervalRange,omitempty"`
 	Note        string           `json:"note,omitempty"`
+	// OnDemand marks extra buses that may run between the fixed times, as
+	// opposed to a shuttle that replaces them.
+	OnDemand bool `json:"onDemand,omitempty"`
 }
 
 type SegmentCondition struct {

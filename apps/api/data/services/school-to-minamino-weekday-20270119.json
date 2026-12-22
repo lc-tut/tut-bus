@@ -305,6 +305,36 @@
           "arrival": "21:27"
         }
       ]
+    },
+    {
+      "segmentType": "shuttle",
+      "condition": {
+        "type": "dayType",
+        "value": "weekday"
+      },
+      "startTime": "8:09",
+      "endTime": "8:42",
+      "intervalRange": {
+        "min": 3,
+        "max": 5
+      },
+      "note": "状況により",
+      "onDemand": true
+    },
+    {
+      "segmentType": "shuttle",
+      "condition": {
+        "type": "dayType",
+        "value": "weekday"
+      },
+      "startTime": "16:39",
+      "endTime": "17:02",
+      "intervalRange": {
+        "min": 5,
+        "max": 10
+      },
+      "note": "状況により",
+      "onDemand": true
     }
   ]
 }

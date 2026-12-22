@@ -109,6 +109,8 @@ type ShuttleSegment struct {
 	// explanation instead in that case.
 	IntervalRange *Interval `json:"intervalRange,omitempty"`
 	Note          string    `json:"note,omitempty"`
+	// OnDemand marks extra buses that may run between the fixed times.
+	OnDemand bool `json:"onDemand,omitempty"`
 }
 
 // ServiceData はバスサービスのデータを表します

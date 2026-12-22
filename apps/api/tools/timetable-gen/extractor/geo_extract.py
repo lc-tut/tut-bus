@@ -49,6 +49,11 @@ RE_DATE_PART = re.compile(r"(?:(\d{1,2})月)?(\d{1,2})日")
 RE_STATION = re.compile(r"【(.+?)】")
 RE_RANGE_MARK = re.compile(r"[～〜~]")
 RE_SEGMENT_SPLIT = re.compile(r"[・、]")
+SHUTTLE_LABEL = "シャトル運行"
+# "・シャトル運行：乗車状況により運行します。" is the legend, not a timetable note.
+RE_SHUTTLE_LEGEND = re.compile(SHUTTLE_LABEL + r"[：:]")
+# "8/3は状況により" limits the note to some of the table's dates.
+RE_NOTE_DATE = re.compile(r"\d+[/月]\d+")
 
 
 def _parse_date_segments(text):
@@ -260,8 +265,50 @@ def _includes_weekend(date_from, date_to):
     return False
 
 
+def _center_y(obj):
+    return (obj["top"] + obj["bottom"]) / 2
+
+
+def _find_braces(page):
+    """Curly braces ("}") drawn between the time columns and the notes.
+
+    A brace is a 7-point path; the rounded table borders, the only other tall
+    narrow curves in these PDFs, have 5 points.
+    """
+    return [
+        c for c in page.curves
+        if len(c["pts"]) == 7 and c["height"] > 12 and c["width"] < 12
+    ]
+
+
+def _on_demand_shuttles(braces, dep_words, note_words):
+    """Shuttles that run in addition to the printed times, "as needed".
+
+    They are written as a brace spanning ordinary rows plus a note such as
+    "状況によりシャトル運行（約3～5分間隔）". A brace around a "～" row is not one
+    of these: there the shuttle replaces the printed times.
+
+    Returns [(first_row, last_row, note_words)].
+    """
+    shuttles = []
+    for brace in braces:
+        def inside(w):
+            return brace["top"] <= _center_y(w) <= brace["bottom"]
+
+        rows = [i for i, w in enumerate(dep_words) if inside(w)]
+        if len(rows) < 2 or any(dep_words[i]["text"] == TILDE for i in rows):
+            continue
+        notes = [w for w in note_words if inside(w) and w["x0"] >= brace["x0"]]
+        if not any(SHUTTLE_LABEL in w["text"] for w in notes):
+            continue
+        notes.sort(key=lambda w: (w["top"], w["x0"]))
+        shuttles.append((rows[0], rows[-1], notes))
+    return sorted(shuttles, key=lambda s: s[0])
+
+
 def _shuttle_note(tilde_word, tilde_words, note_words):
-    """Text of the note column that describes one "～" row."""
+    """Text of the note column that describes one "～" row, and the words that
+    belong to the row (a superset of the ones in the text)."""
     def distance(note, tilde):
         return abs(note["top"] - tilde["top"])
 
@@ -272,11 +319,12 @@ def _shuttle_note(tilde_word, tilde_words, note_words):
     ]
     # An interval printed on the row itself is complete; anything around it
     # describes other rows.
+    chosen = nearby
     same_line = [nw for nw in nearby if distance(nw, tilde_word) < 4]
     if any(RE_NUMERIC_INTERVAL.search(_to_halfwidth_digits(nw["text"])) for nw in same_line):
-        nearby = same_line
-    nearby.sort(key=lambda w: (w["top"], w["x0"]))
-    return "".join(w["text"] for w in nearby)
+        chosen = same_line
+    chosen = sorted(chosen, key=lambda w: (w["top"], w["x0"]))
+    return "".join(w["text"] for w in chosen), nearby
 
 
 def _extract_daytype_declarations(words):
@@ -344,12 +392,17 @@ def _dates_with_rollover(year, segments):
     return out
 
 
-def extract_tables(pdf_path):
+def extract_tables(pdf_path, notices=None):
     """Returns a list of per-table dicts with both the debug/geometry fields
     (page, header_x, header_y, y_upper, row_count, warning) and the
     ExtractedTable-contract fields (stationName, dayType, specificFrom/To,
-    validFrom/To, rows).
+    validFrom/To, rows, onDemand).
+
+    Shuttle notes that could not be turned into data are described in
+    `notices`, so they do not disappear silently.
     """
+    if notices is None:
+        notices = []
     results = []
     with pdfplumber.open(pdf_path) as pdf:
         for page_index, page in enumerate(pdf.pages):
@@ -406,6 +459,8 @@ def extract_tables(pdf_path):
             year_decls = _extract_year_declarations(words)
             daytype_decls = _extract_daytype_declarations(words)
             station_labels = _extract_station_labels(words)
+            braces = _find_braces(page)
+            used_notes = set()  # id() of the words that ended up in the data
 
             for t in tables:
                 col_words = [[], [], []]
@@ -439,8 +494,24 @@ def extract_tables(pdf_path):
                     dep_w, mid_w, arr_w = col_words[0][i], col_words[1][i], col_words[2][i]
                     row = [dep_w["text"], mid_w["text"], arr_w["text"]]
                     if dep_w["text"] == TILDE:
-                        row.append(_shuttle_note(dep_w, tilde_words, note_words))
+                        note, row_notes = _shuttle_note(dep_w, tilde_words, note_words)
+                        used_notes.update(id(w) for w in row_notes)
+                        row.append(note)
                     rows.append(row)
+
+                on_demand = []
+                table_braces = [
+                    b for b in braces
+                    if note_x0 <= b["x1"] < note_x1 and t["header_y"] < _center_y(b) < t["y_upper"]
+                ]
+                for first, last, shuttle_notes in _on_demand_shuttles(
+                        table_braces, col_words[0][:n], note_words):
+                    note = "".join(w["text"] for w in shuttle_notes)
+                    # Serving this on every date of the table would be wrong.
+                    if RE_NOTE_DATE.search(_to_halfwidth_digits(note)):
+                        continue
+                    used_notes.update(id(w) for w in shuttle_notes)
+                    on_demand.append({"rows": [rows[first], rows[last]], "note": note})
 
                 station = _nearest_station(station_labels, t["header_y"], t["x_range"][0], t["x_range"][1])
                 station_name = station["name"] if station else ""
@@ -493,13 +564,22 @@ def extract_tables(pdf_path):
                         "validTo": valid_to,
                         "validPeriods": valid_periods,
                         "rows": rows,
+                        "onDemand": on_demand,
                     })
+
+            for w in words:
+                if (SHUTTLE_LABEL in w["text"] and not RE_SHUTTLE_LEGEND.search(w["text"])
+                        and id(w) not in used_notes):
+                    notices.append(
+                        f"p{page_index + 1} (x={w['x0']:.0f}, y={w['top']:.0f}) の"
+                        f"「{w['text']}」を時刻表に反映できませんでした")
     return results
 
 
-def to_extracted_data(tables):
+def to_extracted_data(tables, notices=()):
     """Converts extract_tables() output into the {"tables": [...], "warnings":
-    [...]} contract shape (see types.go's ExtractedData)."""
+    [...], "notices": [...]} contract shape (see types.go's ExtractedData).
+    Warnings reject the PDF; notices are only shown to the reviewer."""
     out_tables = []
     warnings = []
     for t in tables:
@@ -513,11 +593,13 @@ def to_extracted_data(tables):
             "validFrom": t["validFrom"],
             "validTo": t["validTo"],
             "validPeriods": t["validPeriods"],
-            "segments": [{"type": "fixed", "rows": t["rows"]}],
+            "segments": [{"type": "fixed", "rows": t["rows"]}] + [
+                {"type": "shuttle", "onDemand": True, **s} for s in t["onDemand"]
+            ],
         })
     if not out_tables:
         warnings.append("no tables detected")
-    return {"tables": out_tables, "warnings": warnings}
+    return {"tables": out_tables, "warnings": warnings, "notices": list(notices)}
 
 
 def main():
@@ -526,8 +608,9 @@ def main():
         sys.exit(2)
     path = sys.argv[1]
     try:
-        tables = extract_tables(path)
-        data = to_extracted_data(tables)
+        notices = []
+        tables = extract_tables(path, notices)
+        data = to_extracted_data(tables, notices)
     except Exception as e:  # noqa: BLE001 - surfaced to Go as a non-zero exit
         print(f"geo_extract failed on {path}: {e}", file=sys.stderr)
         sys.exit(1)
