@@ -124,7 +124,7 @@ func (u *busStopUseCase) loadServicesForBusStop(busStopID int32, date time.Time)
 		}
 	}
 
-	return relevantServices, nil
+	return domain.DropOverriddenServices(relevantServices, date), nil
 }
 
 func (u *busStopUseCase) loadServicesForBusStopGroup(groupID int32, date time.Time) ([]domain.ServiceData, error) {
@@ -145,7 +145,7 @@ func (u *busStopUseCase) loadServicesForBusStopGroup(groupID int32, date time.Ti
 		}
 	}
 
-	return relevantServices, nil
+	return domain.DropOverriddenServices(relevantServices, date), nil
 }
 
 func (u *busStopUseCase) createBusStopSegments(services []domain.ServiceData, busStopID int32, date time.Time) []oapi.ModelsBusStopSegment {

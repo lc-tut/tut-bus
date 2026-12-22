@@ -353,6 +353,52 @@ func IsSegmentValidForDate(condition SegmentCondition, date time.Time) bool {
 	return true
 }
 
+// DropOverriddenServices は、同じ区間に日付指定のダイヤ（臨時運行など）がある日に
+// 通常の曜日ダイヤを取り除きます。差し替えの無い区間はそのまま残します。
+func DropOverriddenServices(services []ServiceData, date time.Time) []ServiceData {
+	type route struct{ from, to int32 }
+
+	overridden := make(map[route]bool)
+	for i := range services {
+		if services[i].hasDateSpecificSegment(date) {
+			overridden[route{services[i].From.StopID, services[i].To.StopID}] = true
+		}
+	}
+	if len(overridden) == 0 {
+		return services
+	}
+
+	var result []ServiceData
+	for i := range services {
+		r := route{services[i].From.StopID, services[i].To.StopID}
+		if overridden[r] && !services[i].hasDateSpecificSegment(date) {
+			continue
+		}
+		result = append(result, services[i])
+	}
+	return result
+}
+
+// hasDateSpecificSegment は指定日に有効な日付指定セグメントを持つかどうかを返します
+func (s *ServiceData) hasDateSpecificSegment(date time.Time) bool {
+	for _, segment := range s.ParsedSegments {
+		var condition SegmentCondition
+		switch seg := segment.(type) {
+		case *FixedSegment:
+			condition = seg.Condition
+		case *ShuttleSegment:
+			condition = seg.Condition
+		}
+		if condition.Type != ConditionTypeSpecificDate && condition.Type != ConditionTypeSpecificPeriod {
+			continue
+		}
+		if IsSegmentValidForDate(condition, date) {
+			return true
+		}
+	}
+	return false
+}
+
 // ErrInvalidDate は無効な日付形式エラーを表します
 var ErrInvalidDate = &ServiceError{
 	Code:    "InvalidDate",
