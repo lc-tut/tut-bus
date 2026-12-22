@@ -1,0 +1,241 @@
+{
+  "id": "school-to-minamino-2027-01-17",
+  "name": "大学（みなみ野駅方面） → 八王子みなみ野駅 (2027-01-17)",
+  "from": {
+    "stopId": 5,
+    "displayName": "大学（みなみ野駅方面）"
+  },
+  "to": {
+    "stopId": 2,
+    "displayName": "八王子みなみ野駅"
+  },
+  "direction": "outbound",
+  "validityPeriods": [
+    {
+      "from": "2027-01-17",
+      "to": "2027-01-17"
+    }
+  ],
+  "segments": [
+    {
+      "segmentType": "fixed",
+      "condition": {
+        "type": "specificPeriod",
+        "from": "2027-01-17",
+        "to": "2027-01-17"
+      },
+      "times": [
+        {
+          "departure": "6:20",
+          "arrival": "6:28"
+        }
+      ]
+    },
+    {
+      "segmentType": "shuttle",
+      "condition": {
+        "type": "specificPeriod",
+        "from": "2027-01-17",
+        "to": "2027-01-17"
+      },
+      "startTime": "6:20",
+      "endTime": "7:30",
+      "intervalRange": {
+        "min": 10,
+        "max": 10
+      }
+    },
+    {
+      "segmentType": "fixed",
+      "condition": {
+        "type": "specificPeriod",
+        "from": "2027-01-17",
+        "to": "2027-01-17"
+      },
+      "times": [
+        {
+          "departure": "7:30",
+          "arrival": "7:38"
+        }
+      ]
+    },
+    {
+      "segmentType": "shuttle",
+      "condition": {
+        "type": "specificPeriod",
+        "from": "2027-01-17",
+        "to": "2027-01-17"
+      },
+      "startTime": "7:30",
+      "endTime": "9:10",
+      "note": "シャトル運行"
+    },
+    {
+      "segmentType": "fixed",
+      "condition": {
+        "type": "specificPeriod",
+        "from": "2027-01-17",
+        "to": "2027-01-17"
+      },
+      "times": [
+        {
+          "departure": "9:10",
+          "arrival": "9:18"
+        }
+      ]
+    },
+    {
+      "segmentType": "shuttle",
+      "condition": {
+        "type": "specificPeriod",
+        "from": "2027-01-17",
+        "to": "2027-01-17"
+      },
+      "startTime": "9:10",
+      "endTime": "10:40",
+      "intervalRange": {
+        "min": 10,
+        "max": 10
+      }
+    },
+    {
+      "segmentType": "fixed",
+      "condition": {
+        "type": "specificPeriod",
+        "from": "2027-01-17",
+        "to": "2027-01-17"
+      },
+      "times": [
+        {
+          "departure": "10:40",
+          "arrival": "10:48"
+        }
+      ]
+    },
+    {
+      "segmentType": "shuttle",
+      "condition": {
+        "type": "specificPeriod",
+        "from": "2027-01-17",
+        "to": "2027-01-17"
+      },
+      "startTime": "10:40",
+      "endTime": "13:00",
+      "intervalRange": {
+        "min": 20,
+        "max": 20
+      }
+    },
+    {
+      "segmentType": "fixed",
+      "condition": {
+        "type": "specificPeriod",
+        "from": "2027-01-17",
+        "to": "2027-01-17"
+      },
+      "times": [
+        {
+          "departure": "13:00",
+          "arrival": "13:08"
+        },
+        {
+          "departure": "14:10",
+          "arrival": "14:18"
+        }
+      ]
+    },
+    {
+      "segmentType": "shuttle",
+      "condition": {
+        "type": "specificPeriod",
+        "from": "2027-01-17",
+        "to": "2027-01-17"
+      },
+      "startTime": "14:10",
+      "endTime": "16:50",
+      "intervalRange": {
+        "min": 20,
+        "max": 20
+      }
+    },
+    {
+      "segmentType": "fixed",
+      "condition": {
+        "type": "specificPeriod",
+        "from": "2027-01-17",
+        "to": "2027-01-17"
+      },
+      "times": [
+        {
+          "departure": "16:50",
+          "arrival": "16:58"
+        },
+        {
+          "departure": "18:10",
+          "arrival": "18:18"
+        }
+      ]
+    },
+    {
+      "segmentType": "shuttle",
+      "condition": {
+        "type": "specificPeriod",
+        "from": "2027-01-17",
+        "to": "2027-01-17"
+      },
+      "startTime": "18:10",
+      "endTime": "18:40",
+      "note": "シャトル運行"
+    },
+    {
+      "segmentType": "fixed",
+      "condition": {
+        "type": "specificPeriod",
+        "from": "2027-01-17",
+        "to": "2027-01-17"
+      },
+      "times": [
+        {
+          "departure": "18:40",
+          "arrival": "18:48"
+        }
+      ]
+    },
+    {
+      "segmentType": "shuttle",
+      "condition": {
+        "type": "specificPeriod",
+        "from": "2027-01-17",
+        "to": "2027-01-17"
+      },
+      "startTime": "18:40",
+      "endTime": "19:55",
+      "intervalRange": {
+        "min": 15,
+        "max": 15
+      }
+    },
+    {
+      "segmentType": "fixed",
+      "condition": {
+        "type": "specificPeriod",
+        "from": "2027-01-17",
+        "to": "2027-01-17"
+      },
+      "times": [
+        {
+          "departure": "19:55",
+          "arrival": "20:03"
+        },
+        {
+          "departure": "20:15",
+          "arrival": "20:23"
+        },
+        {
+          "departure": "20:30",
+          "arrival": "20:38"
+        }
+      ]
+    }
+  ]
+}
