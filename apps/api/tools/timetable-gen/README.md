@@ -63,6 +63,22 @@ go run . view ../../data/services/
 go run . view ../../data/services/hachioji-to-school-weekday-20260407.json
 ```
 
+### 本番の時刻表がいつまであるか確認
+
+```bash
+go run . coverage --api https://tut-bus-api.hekuta.net
+```
+
+本番 API を見て、便がある最後の日を調べます。`.github/workflows/timetable-coverage.yml` が毎日実行し、残り 14 日を切ると週 1 回（月曜）、残り 3 日以下なら毎日 Discord に通知します。
+
+### 生成した時刻表を表で確認
+
+```bash
+go run . summary ../../data/services/*.json
+```
+
+`sync` が作る PR の本文にもこの表が載ります。
+
 ## Taskfile から実行
 
 ```bash
@@ -229,6 +245,8 @@ timetable-gen/
 ├── sync.go        sync サブコマンド実装
 ├── fetcher.go     TUT サイトスクレイプ・PDF ダウンロード
 ├── view.go        view サブコマンド実装
+├── coverage.go    本番の時刻表の残り日数チェック
+├── summary.go     PR 用の一覧表
 ├── config.go      駅情報・ID 生成ロジック
 ├── types.go       データ型定義
 └── downloaded/    ダウンロード済み PDF キャッシュ（gitignore）
