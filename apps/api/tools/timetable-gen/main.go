@@ -31,6 +31,14 @@ func main() {
 		runValidate(os.Args[2:])
 		return
 	}
+	if len(os.Args) > 1 && os.Args[1] == "coverage" {
+		runCoverage(os.Args[2:])
+		return
+	}
+	if len(os.Args) > 1 && os.Args[1] == "summary" {
+		runSummary(os.Args[2:])
+		return
+	}
 
 	pdfPath := flag.String("pdf", "", "PDFファイルのパス (必須)")
 	outputDir := flag.String("output", "../../data/services", "出力ディレクトリ")

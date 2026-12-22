@@ -1,0 +1,92 @@
+# ========================================
+# Timetable Coverage - 時刻表切れの事前通知
+# ========================================
+# 本番APIに便がある最後の日を毎日調べ、残りが少なければ Discord に通知する（issue #205）。
+# リポジトリのJSONではなく本番APIを見るのは、PRのマージ忘れやデプロイ漏れも拾うため。
+# 通知の頻度（残り14日未満で月曜のみ、残り3日以下で毎日）は coverage.go が決める。
+
+name: 'Timetable Coverage'
+
+on:
+  schedule:
+    - cron: '0 0 * * *' # 9:00 JST
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  check:
+    name: 'Check Timetable Coverage'
+    runs-on: ubuntu-latest
+
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v6
+
+      - name: Setup Go
+        uses: actions/setup-go@v6
+        with:
+          go-version-file: apps/api/tools/timetable-gen/go.mod
+          cache-dependency-path: apps/api/tools/timetable-gen/go.sum
+
+      # go run は終了コードを 1 に潰すため、ビルドしてから実行する
+      - name: Build timetable-gen
+        working-directory: apps/api/tools/timetable-gen
+        run: go build -o timetable-gen-bin .
+
+      - name: Check coverage
+        id: coverage
+        working-directory: apps/api/tools/timetable-gen
+        env:
+          API_URL: https://tut-bus-api.hekuta.net
+        run: |
+          set +e
+          MESSAGE=$(./timetable-gen-bin coverage --api "$API_URL")
+          EXIT_CODE=$?
+          set -e
+          echo "$MESSAGE" | tee -a "$GITHUB_STEP_SUMMARY"
+          {
+            echo 'message<<COVERAGE_EOF'
+            echo "$MESSAGE"
+            echo 'COVERAGE_EOF'
+            echo "exit_code=$EXIT_CODE"
+          } >> "$GITHUB_OUTPUT"
+
+      - name: Notify Discord
+        if: steps.coverage.outputs.exit_code != '0'
+        env:
+          DISCORD_WEBHOOK_URL: ${{ secrets.DISCORD_WEBHOOK_URL }}
+          MESSAGE: ${{ steps.coverage.outputs.message }}
+          EXIT_CODE: ${{ steps.coverage.outputs.exit_code }}
+          RUN_URL: ${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}
+        run: |
+          if [ "$EXIT_CODE" = "2" ]; then
+            COLOR=15105570  # 橙
+            TITLE="本番の時刻表が残りわずかか、すでに切れています"
+          else
+            COLOR=15158332  # 赤
+            TITLE="本番の時刻表の残り日数を確認できませんでした"
+          fi
+
+          payload=$(jq -n \
+            --arg title "$TITLE" \
+            --arg description "$MESSAGE" \
+            --arg run_url "$RUN_URL" \
+            --argjson color "$COLOR" \
+            '{
+              embeds: [{
+                title: $title,
+                description: $description,
+                color: $color,
+                fields: [{ name: "ワークフロー", value: $run_url, inline: false }]
+              }]
+            }')
+
+          curl -sS --fail-with-body -X POST "$DISCORD_WEBHOOK_URL" \
+            -H "Content-Type: application/json" \
+            -d "$payload"
+
+      - name: Fail if the check itself failed
+        if: steps.coverage.outputs.exit_code != '0' && steps.coverage.outputs.exit_code != '2'
+        run: exit 1
