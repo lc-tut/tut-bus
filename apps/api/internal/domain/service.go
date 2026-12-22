@@ -353,6 +353,48 @@ func IsSegmentValidForDate(condition SegmentCondition, date time.Time) bool {
 	return true
 }
 
+// ServicesForDate は指定日に運行されるサービスを返します。
+//
+// 日付指定のダイヤ（臨時運行など）がある日は、それだけを返します。大学の臨時時刻表は
+// その日の全便を載せているため、載っていない区間は通常ダイヤではなく運休とみなします
+// （例: 2027-01-16 の共通テストは八王子みなみ野駅のみ）。区間で絞り込む前の全件を渡してください。
+func ServicesForDate(services []ServiceData, date time.Time) []ServiceData {
+	var valid, dateSpecific []ServiceData
+	for _, service := range services {
+		if !service.IsValidForDate(date) {
+			continue
+		}
+		valid = append(valid, service)
+		if service.hasDateSpecificSegment(date) {
+			dateSpecific = append(dateSpecific, service)
+		}
+	}
+	if len(dateSpecific) > 0 {
+		return dateSpecific
+	}
+	return valid
+}
+
+// hasDateSpecificSegment は指定日に有効な日付指定セグメントを持つかどうかを返します
+func (s *ServiceData) hasDateSpecificSegment(date time.Time) bool {
+	for _, segment := range s.ParsedSegments {
+		var condition SegmentCondition
+		switch seg := segment.(type) {
+		case *FixedSegment:
+			condition = seg.Condition
+		case *ShuttleSegment:
+			condition = seg.Condition
+		}
+		if condition.Type != ConditionTypeSpecificDate && condition.Type != ConditionTypeSpecificPeriod {
+			continue
+		}
+		if IsSegmentValidForDate(condition, date) {
+			return true
+		}
+	}
+	return false
+}
+
 // ErrInvalidDate は無効な日付形式エラーを表します
 var ErrInvalidDate = &ServiceError{
 	Code:    "InvalidDate",

@@ -9,6 +9,7 @@ plus a top-level "warnings" array that geo_extractor.go checks to decide
 whether to fall back.
 """
 
+import datetime
 import json
 import os
 import re
@@ -35,7 +36,12 @@ def _to_halfwidth_digits(s):
     return s.translate(_ZEN2HAN_DIGITS)
 
 
-RE_YEAR = re.compile(r"(\d{4})年度")
+RE_FISCAL_YEAR = re.compile(r"(\d{4})年度")
+RE_BARE_YEAR = re.compile(r"^(20\d{2})$")
+RE_CALENDAR_YEAR = re.compile(r"(\d{4})年(?=\d{1,2}月)")
+# "（１２月２６日～１月３日は運休）" states when buses do NOT run.
+RE_SUSPENSION_NOTE = re.compile(r"[（(][^（()）]*運休[^（()）]*[）)]")
+RE_NUMERIC_INTERVAL = re.compile(r"\d+分間隔")
 # Month is optional per match because a range/list like "８月３日～７日・
 # ２４日～２８日運行" only states the month once - later day numbers ("７日",
 # "２４日", "２８日") must inherit the most recently seen month.
@@ -135,6 +141,9 @@ def _split_band_into_tables(band):
     return [g[:3] for g in groups if len(g) >= 3]
 
 
+STACKED_LINE_GAP = 20
+
+
 def _extract_date_declarations(words):
     """Finds date declarations and classifies each as "regular" (has a range
     marker "～"/"〜"/"~" -> dayType + validFrom/validTo) or "specific" (no
@@ -142,26 +151,57 @@ def _extract_date_declarations(words):
     semester timetable from a one-off event, not the "運行" suffix or any
     day-of-week label nearby (both appear on either kind of PDF).
 
-    Returns dicts sorted by y: {y, kind, segments}.
+    Dates on directly stacked lines ("12月22日運行" / "01月04日運行") belong to
+    one declaration and are merged.
+
+    Returns dicts sorted by y: {y, kind, segments, calendar_year}.
     """
     decls = []
     for w in words:
-        text = _to_halfwidth_digits(w["text"])
+        text = RE_SUSPENSION_NOTE.sub("", _to_halfwidth_digits(w["text"]))
         segments = _parse_date_segments(text)
         if not segments:
             continue
+        if "運休" in text:
+            if "運行" in text:
+                raise ValueError(f"cannot separate running and suspended dates: {text}")
+            continue
         kind = "regular" if RE_RANGE_MARK.search(text) else "specific"
-        decls.append({"y": w["top"], "kind": kind, "segments": segments})
+        m = RE_CALENDAR_YEAR.search(text)
+        decls.append({
+            "y": w["top"],
+            "x0": w["x0"],
+            "kind": kind,
+            "segments": segments,
+            "calendar_year": int(m.group(1)) if m else None,
+        })
     decls.sort(key=lambda d: d["y"])
-    return decls
+
+    merged = []
+    for d in decls:
+        prev = merged[-1] if merged else None
+        if (
+            prev is not None
+            and prev["kind"] == d["kind"] == "specific"
+            and d["calendar_year"] is None
+            and 0 < d["y"] - prev["y"] <= STACKED_LINE_GAP
+            and abs(d["x0"] - prev["x0"]) < 5
+        ):
+            prev["segments"] = prev["segments"] + d["segments"]
+            prev["y"] = d["y"]
+        else:
+            merged.append(d)
+    return merged
 
 
 def _extract_year_declarations(words):
     decls = []
     for w in words:
-        m = RE_YEAR.search(_to_halfwidth_digits(w["text"]))
+        text = _to_halfwidth_digits(w["text"])
+        fiscal = RE_FISCAL_YEAR.search(text)
+        m = fiscal or RE_BARE_YEAR.match(text)
         if m:
-            decls.append({"y": w["top"], "year": int(m.group(1))})
+            decls.append({"y": w["top"], "year": int(m.group(1)), "fiscal": bool(fiscal)})
     decls.sort(key=lambda d: d["y"])
     return decls
 
@@ -182,6 +222,61 @@ def _year_from_filename(pdf_path, expected_month):
     if mm != expected_month:
         return None
     return 2000 + yy
+
+
+def _resolve_year(date_decl, year_decls, pdf_path):
+    """Calendar year of the declaration's first date, or None if the PDF does
+    not settle it (PR #197: never guess a year)."""
+    if date_decl["calendar_year"] is not None:
+        return date_decl["calendar_year"]
+
+    first_month = date_decl["segments"][0][0][0]
+    year_decl = _nearest_before(year_decls, date_decl["y"] + 0.5)
+    if year_decl is not None:
+        if first_month >= 4:
+            return year_decl["year"]
+        if year_decl["fiscal"]:
+            return year_decl["year"] + 1  # Jan-Mar belong to the previous fiscal year
+        # A bare "2026" over January dates could mean either year.
+        return None
+
+    year = _year_from_filename(pdf_path, first_month)
+    if year is not None:
+        print(
+            f"注記: {os.path.basename(pdf_path)} に年の記載が無いため、"
+            f"ファイル名から年 {year} を補完しました",
+            file=sys.stderr,
+        )
+    return year
+
+
+def _includes_weekend(date_from, date_to):
+    day = datetime.date.fromisoformat(date_from)
+    end = datetime.date.fromisoformat(date_to)
+    while day <= end:
+        if day.weekday() >= 5:
+            return True
+        day += datetime.timedelta(days=1)
+    return False
+
+
+def _shuttle_note(tilde_word, tilde_words, note_words):
+    """Text of the note column that describes one "～" row."""
+    def distance(note, tilde):
+        return abs(note["top"] - tilde["top"])
+
+    nearby = [
+        nw for nw in note_words
+        if tilde_word["top"] - 9 <= nw["top"] <= tilde_word["bottom"] + 16
+        and all(distance(nw, tilde_word) <= distance(nw, o) for o in tilde_words)
+    ]
+    # An interval printed on the row itself is complete; anything around it
+    # describes other rows.
+    same_line = [nw for nw in nearby if distance(nw, tilde_word) < 4]
+    if any(RE_NUMERIC_INTERVAL.search(_to_halfwidth_digits(nw["text"])) for nw in same_line):
+        nearby = same_line
+    nearby.sort(key=lambda w: (w["top"], w["x0"]))
+    return "".join(w["text"] for w in nearby)
 
 
 def _extract_daytype_declarations(words):
@@ -339,17 +434,12 @@ def extract_tables(pdf_path):
                 n = min(lens) if lens else 0
 
                 rows = []
+                tilde_words = [w for w in col_words[0] if w["text"] == TILDE]
                 for i in range(n):
                     dep_w, mid_w, arr_w = col_words[0][i], col_words[1][i], col_words[2][i]
                     row = [dep_w["text"], mid_w["text"], arr_w["text"]]
                     if dep_w["text"] == TILDE:
-                        row_y0, row_y1 = dep_w["top"], dep_w["bottom"]
-                        nearby = [
-                            nw for nw in note_words
-                            if row_y0 - 9 <= nw["top"] <= row_y1 + 16
-                        ]
-                        nearby.sort(key=lambda w: (w["top"], w["x0"]))
-                        row.append("".join(w["text"] for w in nearby))
+                        row.append(_shuttle_note(dep_w, tilde_words, note_words))
                     rows.append(row)
 
                 station = _nearest_station(station_labels, t["header_y"], t["x_range"][0], t["x_range"][1])
@@ -361,23 +451,19 @@ def extract_tables(pdf_path):
 
                 date_decl = _nearest_before(date_decls, t["header_y"])
                 if date_decl is not None:
-                    # PR #197: never guess a year. Falls back to the
-                    # filename if no "YYYY年度" text exists (see
-                    # _year_from_filename).
-                    year_decl = _nearest_before(year_decls, date_decl["y"] + 0.5)
-                    if year_decl is not None:
-                        year = year_decl["year"]
-                    else:
-                        year = _year_from_filename(pdf_path, date_decl["segments"][0][0][0])
-                        if year is not None:
-                            print(
-                                f"注記: {os.path.basename(pdf_path)} にYYYY年度の記載が無いため、"
-                                f"ファイル名から年 {year} を補完しました",
-                                file=sys.stderr,
-                            )
+                    year = _resolve_year(date_decl, year_decls, pdf_path)
                     if year is not None:
                         dates = _dates_with_rollover(year, date_decl["segments"])
-                        if date_decl["kind"] == "specific":
+                        dt_decl = _nearest_before(daytype_decls, t["header_y"])
+                        if date_decl["kind"] == "regular" and dt_decl is None:
+                            # The API matches an empty dayType to no day at
+                            # all, so these can only be served by date - which
+                            # is unsafe if the range covers a weekend.
+                            if any(_includes_weekend(f, t2) for f, t2 in dates):
+                                raise ValueError(
+                                    f"no dayType declared for a period covering a weekend: {dates}")
+                            periods = [(f, t2, "", "", []) for f, t2 in dates]
+                        elif date_decl["kind"] == "specific":
                             # Disjoint one-off dates become one table each, so
                             # each gets its own service file and period.
                             periods = [(f, t2, "", "", []) for f, t2 in dates]
@@ -389,9 +475,7 @@ def extract_tables(pdf_path):
                                 "", "", dates[0][0], dates[-1][1],
                                 [{"from": f, "to": t2} for f, t2 in dates] if len(dates) > 1 else [],
                             )]
-                            dt_decl = _nearest_before(daytype_decls, t["header_y"])
-                            if dt_decl is not None:
-                                day_type = dt_decl["dayType"]
+                            day_type = dt_decl["dayType"]
 
                 for specific_from, specific_to, valid_from, valid_to, valid_periods in periods:
                     results.append({
