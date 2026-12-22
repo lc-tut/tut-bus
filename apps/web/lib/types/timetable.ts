@@ -32,6 +32,7 @@ export type SegmentForDate =
       endTime: string // "HH:mm"
       intervalRange?: { min: number; max: number }
       note?: string
+      onDemand?: boolean
     }
 
 // 全体（日付固定版）
@@ -70,6 +71,8 @@ export interface DisplayBusInfo {
     endTime: string
     intervalRange?: { min: number; max: number }
     note?: string
+    // 時刻表の便に加えて、状況により運行される増便
+    onDemand?: boolean
   }
 }
 

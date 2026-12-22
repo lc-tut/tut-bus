@@ -14,7 +14,7 @@ import { isBusLocationEnabled } from '@/lib/bus-location'
 import { client } from '@/lib/client'
 import { DisplayBusInfo } from '@/lib/types/timetable'
 import { getCachedResponse, getLatestCachedTimetable } from '@/lib/utils/cache'
-import { generateDisplayBuses } from '@/lib/utils/timetable'
+import { generateDisplayBuses, isOnDemandShuttle } from '@/lib/utils/timetable'
 import { lastSlideAtom, selectedDestinationsAtom } from '@/store'
 import { format } from 'date-fns'
 import { useAtom } from 'jotai'
@@ -159,7 +159,11 @@ const BusFilters = {
     }
 
     return buses
-      .filter((bus) => toMinutes(bus.departureTime) >= currentMinutes)
+      .filter((bus) => {
+        // 増便の案内は、対象の時間帯が終わるまで残す
+        const until = isOnDemandShuttle(bus) ? bus.arrivalTime : bus.departureTime
+        return toMinutes(until) >= currentMinutes
+      })
       .sort((a, b) => toMinutes(a.departureTime) - toMinutes(b.departureTime))
   },
 
@@ -171,11 +175,14 @@ const BusFilters = {
       return h * 60 + m
     }
 
-    const pastBuses = buses
+    // 件数が限られるので、個別の便ではない増便の案内は含めない
+    const listed = buses.filter((bus) => !isOnDemandShuttle(bus))
+
+    const pastBuses = listed
       .filter((bus) => toMinutes(bus.departureTime) < currentMinutes)
       .sort((a, b) => toMinutes(b.departureTime) - toMinutes(a.departureTime))
 
-    const upcomingBuses = buses
+    const upcomingBuses = listed
       .filter((bus) => toMinutes(bus.departureTime) >= currentMinutes)
       .sort((a, b) => toMinutes(a.departureTime) - toMinutes(b.departureTime))
 
