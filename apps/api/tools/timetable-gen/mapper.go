@@ -179,8 +179,8 @@ func firstDepTime(segs []ExtractedSegment, i, depCol int) string {
 	return ""
 }
 
-// parseInterval extracts min/max from strings like "約3〜5分間隔" or "約5分間隔".
-var reInterval = regexp.MustCompile(`(\d+)[〜~～](\d+)分|約(\d+)分`)
+// parseInterval extracts min/max from strings like "約3〜5分間隔", "約5分間隔" or "10分間隔".
+var reInterval = regexp.MustCompile(`(\d+)[〜~～](\d+)分|約(\d+)分|(\d+)分間隔`)
 
 func parseInterval(s string) (min, max int) {
 	m := reInterval.FindStringSubmatch(s)
@@ -192,8 +192,8 @@ func parseInterval(s string) (min, max int) {
 		max, _ = strconv.Atoi(m[2])
 		return min, max
 	}
-	if m[3] != "" {
-		v, _ := strconv.Atoi(m[3])
+	if single := m[3] + m[4]; single != "" {
+		v, _ := strconv.Atoi(single)
 		return v, v
 	}
 	return 0, 0

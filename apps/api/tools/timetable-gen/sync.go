@@ -32,7 +32,7 @@ func runSync(args []string) {
 	}
 
 	// 1. 新規・更新 PDF をフェッチ
-	newFiles, _, err := fetchNewPDFs(downloadDir)
+	newFiles, _, fetchFailed, err := fetchNewPDFs(downloadDir)
 	if err != nil {
 		log.Fatalf("fetch 失敗: %v", err)
 	}
@@ -40,22 +40,16 @@ func runSync(args []string) {
 		log.Fatalf("出力ディレクトリ作成失敗: %v", err)
 	}
 
-	// 2. 期限切れサービスをアーカイブ（新規PDFがなくても実行）
-	archived := archiveExpired(outputDir)
-	if archived > 0 {
-		fmt.Printf("アーカイブ: %d 件\n", archived)
-	}
-
 	if len(newFiles) == 0 {
-		fmt.Println("新規・更新 PDF なし。終了します。")
-		return
+		fmt.Println("新規・更新 PDF なし。")
+	} else {
+		fmt.Printf("新規・更新 PDF: %d 件\n", len(newFiles))
 	}
-	fmt.Printf("新規・更新 PDF: %d 件\n", len(newFiles))
 
 	ctx := context.Background()
 
-	// 3. 各 PDF を JSON に変換
-	totalSaved, totalFailed := 0, 0
+	// 2. 各 PDF を JSON に変換
+	totalSaved, totalFailed := 0, fetchFailed
 	for _, pdf := range newFiles {
 		fmt.Printf("\n--- %s (%s) ---\n", filepath.Base(pdf.Path), pdf.Title)
 		fmt.Printf("  URL: %s\n", pdf.URL)
@@ -71,10 +65,16 @@ func runSync(args []string) {
 		}
 	}
 
+	// 3. 期限切れサービスをアーカイブ（新規PDFがなくても実行）。
+	// 生成の後に行うのは、サイトに残っている期限切れPDFから作られた分も移すため。
+	if archived := archiveExpired(outputDir); archived > 0 {
+		fmt.Printf("アーカイブ: %d 件\n", archived)
+	}
+
 	fmt.Printf("\n合計: 生成 %d 件 / 失敗 %d 件\n", totalSaved, totalFailed)
 
 	if totalFailed > 0 {
-		log.Printf("警告: %d 件の生成に失敗しました", totalFailed)
+		log.Printf("警告: %d 件の取得または生成に失敗しました", totalFailed)
 	}
 
 	// 4. API 再起動

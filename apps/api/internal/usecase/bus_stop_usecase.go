@@ -118,8 +118,8 @@ func (u *busStopUseCase) GetBusStopGroupByID(id int32) (*domain.BusStopGroup, er
 
 func (u *busStopUseCase) loadServicesForBusStop(busStopID int32, date time.Time) ([]domain.ServiceData, error) {
 	var relevantServices []domain.ServiceData
-	for _, service := range u.services {
-		if (service.From.StopID == busStopID || service.To.StopID == busStopID) && service.IsValidForDate(date) {
+	for _, service := range domain.ServicesForDate(u.services, date) {
+		if service.From.StopID == busStopID || service.To.StopID == busStopID {
 			relevantServices = append(relevantServices, service)
 		}
 	}
@@ -139,8 +139,8 @@ func (u *busStopUseCase) loadServicesForBusStopGroup(groupID int32, date time.Ti
 	}
 
 	var relevantServices []domain.ServiceData
-	for _, service := range u.services {
-		if (busStopIDs[service.From.StopID] || busStopIDs[service.To.StopID]) && service.IsValidForDate(date) {
+	for _, service := range domain.ServicesForDate(u.services, date) {
+		if busStopIDs[service.From.StopID] || busStopIDs[service.To.StopID] {
 			relevantServices = append(relevantServices, service)
 		}
 	}
