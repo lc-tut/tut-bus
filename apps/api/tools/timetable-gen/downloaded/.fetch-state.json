@@ -1,5 +1,35 @@
 {
   "pdfs": {
+    "/albums/abm.php?d=609\u0026f=abm00002948.pdf": {
+      "title": "9月28日(月)～12月21日(月)　基本運行時刻表（2026年度）",
+      "sha256": "5878c96061789299b91ef61a6e96b6ad7af7c48ce8876adc4cbd04b560bcdf3a",
+      "downloadedAt": "2026-12-22T22:10:41Z"
+    },
+    "/albums/abm.php?d=609\u0026f=abm00007091.pdf": {
+      "title": "12月22日(火)・１月4日(月)　スクールバス運行時刻表",
+      "sha256": "63a8cbbcb97351cf9a6965e09498915b7099c37cfce1cb60c492d1d2add03d36",
+      "downloadedAt": "2026-12-22T22:10:41Z"
+    },
+    "/albums/abm.php?d=609\u0026f=abm00007092.pdf": {
+      "title": "12月23日(水)～12月25日(金)　スクールバス運行時刻表",
+      "sha256": "68587d03100a486cf2707a0c2e4af480ed109cfd45435f167504123bd41a801a",
+      "downloadedAt": "2026-12-22T22:10:41Z"
+    },
+    "/albums/abm.php?d=609\u0026f=abm00007093.pdf": {
+      "title": "1月5日(火)～1月18日(月)　スクールバス運行時刻表",
+      "sha256": "2d355b2f8b3fa7095197ba19a7635b311be8353c9eb27af3027e002de837dc85",
+      "downloadedAt": "2026-12-22T22:10:42Z"
+    },
+    "/albums/abm.php?d=609\u0026f=abm00007099.pdf": {
+      "title": "1月16日(土)・17日(日)「大学入学共通テスト」運行時刻表",
+      "sha256": "61c27369f223bd8038a9ccb9e9a5512bd9ffe65de32a52355057a4295cdb8c26",
+      "downloadedAt": "2026-12-22T22:10:42Z"
+    },
+    "/albums/abm.php?d=609\u0026f=abm00007103.pdf": {
+      "title": "1月19日(火)～2月18日(木)運行　スクールバス運行時刻表",
+      "sha256": "440cc0d887a9e4a6641f98da896e2cc0aa47a375f9df9870d7d2ff29b48f6189",
+      "downloadedAt": "2026-12-22T22:10:43Z"
+    },
     "/campus/access/260407.pdf": {
       "title": "4月7日(月)～7月29日(水)　基本運行時刻表（2026年度）",
       "sha256": "a732a799203752050ac2159e0f9ff85d92510e45a5f02b8c31271e8464145470",
