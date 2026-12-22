@@ -4,9 +4,10 @@ import { Skeleton } from '@/components/ui/skeleton'
 import { Table, TableBody, TableHead, TableHeader, TableRow } from '@/components/ui/table'
 import type { components } from '@/generated/oas'
 import { DisplayBusInfo } from '@/lib/types/timetable'
-import { getBusStatus } from '@/lib/utils/timetable'
+import { getBusStatus, isOnDemandShuttle } from '@/lib/utils/timetable'
 import { FaArrowRight, FaClock, FaMapMarkerAlt } from 'react-icons/fa'
 import { BusRow } from './bus-row'
+import { OnDemandShuttleRow } from './on-demand-shuttle-row'
 import { RouteInfoCard } from './route-info-card'
 
 export interface TimetableDisplayProps {
@@ -32,6 +33,10 @@ export function TimetableDisplay({
   isLoading = false,
   busStopGroups,
 }: TimetableDisplayProps) {
+  const buses = filteredTimetable.filter((bus) => !isOnDemandShuttle(bus))
+  const hasMultipleDestinations = new Set(buses.map((bus) => bus.destination.stopId)).size > 1
+  const shuttleCount = buses.filter((bus) => bus.segmentType === 'shuttle').length
+
   return (
     <Card className="shadow-sm overflow-hidden pt-0 gap-0">
       <CardHeader className="pb-2 pt-4 px-5 bg-muted">
@@ -59,21 +64,19 @@ export function TimetableDisplay({
             )}
           </CardTitle>
           <div className="flex items-center gap-2 ml-auto">
-            {selectedDeparture && filteredTimetable.length > 0 && (
+            {selectedDeparture && buses.length > 0 && (
               <Badge variant="secondary" className="px-2.5 py-0.5 text-xs">
-                {filteredTimetable.length}便
+                {buses.length}便
               </Badge>
             )}
-            {selectedDeparture &&
-              filteredTimetable.some((bus) => bus.segmentType === 'shuttle') && (
-                <Badge
-                  variant="default"
-                  className="px-2.5 py-0.5 text-xs border-purple-400 dark:border-purple-600 bg-purple-700 dark:bg-purple-600 text-white"
-                >
-                  シャトル {filteredTimetable.filter((bus) => bus.segmentType === 'shuttle').length}
-                  便
-                </Badge>
-              )}
+            {selectedDeparture && shuttleCount > 0 && (
+              <Badge
+                variant="default"
+                className="px-2.5 py-0.5 text-xs border-purple-400 dark:border-purple-600 bg-purple-700 dark:bg-purple-600 text-white"
+              >
+                シャトル {shuttleCount}便
+              </Badge>
+            )}
           </div>
         </div>
       </CardHeader>
@@ -158,6 +161,17 @@ export function TimetableDisplay({
               </TableHeader>
               <TableBody>
                 {filteredTimetable.map((bus, idx) => {
+                  if (isOnDemandShuttle(bus) && bus.shuttleTimeRange) {
+                    return (
+                      <OnDemandShuttleRow
+                        key={idx}
+                        range={bus.shuttleTimeRange}
+                        destinationName={
+                          hasMultipleDestinations ? bus.destination.stopName : undefined
+                        }
+                      />
+                    )
+                  }
                   const busStatus = getBusStatus(bus.departureTime, idx, filteredTimetable, now)
                   return <BusRow key={idx} bus={bus} busStatus={busStatus} index={idx} />
                 })}

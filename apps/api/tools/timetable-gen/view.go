@@ -109,8 +109,12 @@ func printSegment(idx int, seg ServiceSegment) int {
 		if seg.Note != "" {
 			note = "  " + seg.Note
 		}
-		fmt.Printf("  [シャトル] %s  %s 〜 %s  (%s)%s\n",
-			cond, seg.StartTime, seg.EndTime, interval, note)
+		label := "シャトル"
+		if seg.OnDemand {
+			label = "増便"
+		}
+		fmt.Printf("  [%s] %s  %s 〜 %s  (%s)%s\n",
+			label, cond, seg.StartTime, seg.EndTime, interval, note)
 		return 0
 
 	case "fixed":

@@ -49,6 +49,9 @@ model ShuttleSegment {
 
   /** Explanation to show in place of `intervalRange` when it's absent. */
   note?: string;
+
+  /** True when these are extra buses that may run between the fixed times, which stay valid. */
+  onDemand?: boolean;
 }
 
 @TypeSpec.OpenAPI.oneOf
