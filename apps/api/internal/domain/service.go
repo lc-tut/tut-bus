@@ -353,30 +353,26 @@ func IsSegmentValidForDate(condition SegmentCondition, date time.Time) bool {
 	return true
 }
 
-// DropOverriddenServices は、同じ区間に日付指定のダイヤ（臨時運行など）がある日に
-// 通常の曜日ダイヤを取り除きます。差し替えの無い区間はそのまま残します。
-func DropOverriddenServices(services []ServiceData, date time.Time) []ServiceData {
-	type route struct{ from, to int32 }
-
-	overridden := make(map[route]bool)
-	for i := range services {
-		if services[i].hasDateSpecificSegment(date) {
-			overridden[route{services[i].From.StopID, services[i].To.StopID}] = true
-		}
-	}
-	if len(overridden) == 0 {
-		return services
-	}
-
-	var result []ServiceData
-	for i := range services {
-		r := route{services[i].From.StopID, services[i].To.StopID}
-		if overridden[r] && !services[i].hasDateSpecificSegment(date) {
+// ServicesForDate は指定日に運行されるサービスを返します。
+//
+// 日付指定のダイヤ（臨時運行など）がある日は、それだけを返します。大学の臨時時刻表は
+// その日の全便を載せているため、載っていない区間は通常ダイヤではなく運休とみなします
+// （例: 2027-01-16 の共通テストは八王子みなみ野駅のみ）。区間で絞り込む前の全件を渡してください。
+func ServicesForDate(services []ServiceData, date time.Time) []ServiceData {
+	var valid, dateSpecific []ServiceData
+	for _, service := range services {
+		if !service.IsValidForDate(date) {
 			continue
 		}
-		result = append(result, services[i])
+		valid = append(valid, service)
+		if service.hasDateSpecificSegment(date) {
+			dateSpecific = append(dateSpecific, service)
+		}
 	}
-	return result
+	if len(dateSpecific) > 0 {
+		return dateSpecific
+	}
+	return valid
 }
 
 // hasDateSpecificSegment は指定日に有効な日付指定セグメントを持つかどうかを返します

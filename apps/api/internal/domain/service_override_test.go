@@ -6,14 +6,19 @@ import (
 	"time"
 )
 
-func TestDropOverriddenServices(t *testing.T) {
+func TestServicesForDate(t *testing.T) {
 	const school, minamino, hachioji, schoolHachioji = 5, 2, 1, 3
 	service := func(id string, from, to int32, cond SegmentCondition) ServiceData {
+		validity := ServiceValidityPeriod{From: "2027-01-05", To: "2027-01-18"}
+		if cond.Type != ConditionTypeDayType {
+			validity = ServiceValidityPeriod{From: "2027-01-16", To: "2027-01-16"}
+		}
 		return ServiceData{
-			ID:             id,
-			From:           ServiceStopRef{StopID: from},
-			To:             ServiceStopRef{StopID: to},
-			ParsedSegments: []interface{}{&FixedSegment{ServiceSegment: ServiceSegment{SegmentType: "fixed", Condition: cond}}},
+			ID:              id,
+			ValidityPeriods: []ServiceValidityPeriod{validity},
+			From:            ServiceStopRef{StopID: from},
+			To:              ServiceStopRef{StopID: to},
+			ParsedSegments:  []interface{}{&FixedSegment{ServiceSegment: ServiceSegment{SegmentType: "fixed", Condition: cond}}},
 		}
 	}
 	saturday := SegmentCondition{Type: ConditionTypeDayType, Value: "saturday"}
@@ -32,15 +37,15 @@ func TestDropOverriddenServices(t *testing.T) {
 		date  string
 		want  []string
 	}{
-		{"special day replaces only its own route and direction",
+		{"special day replaces every regular service, including unlisted routes",
 			[]ServiceData{service("out-special", school, minamino, period)}, "2027-01-16",
-			[]string{"in-saturday", "hachioji-saturday", "out-special"}},
+			[]string{"out-special"}},
 		{"specificDate replaces as well",
 			[]ServiceData{service("in-special", minamino, school, date)}, "2027-01-16",
-			[]string{"out-saturday", "hachioji-saturday", "in-special"}},
+			[]string{"in-special"}},
 		{"other days keep the regular timetable",
 			[]ServiceData{service("out-special", school, minamino, period)}, "2027-01-09",
-			[]string{"out-saturday", "in-saturday", "hachioji-saturday", "out-special"}},
+			[]string{"out-saturday", "in-saturday", "hachioji-saturday"}},
 		{"no special timetable", nil, "2027-01-16",
 			[]string{"out-saturday", "in-saturday", "hachioji-saturday"}},
 	}
@@ -52,7 +57,7 @@ func TestDropOverriddenServices(t *testing.T) {
 			}
 			services := append(append([]ServiceData{}, regular...), tc.extra...)
 			var got []string
-			for _, s := range DropOverriddenServices(services, day) {
+			for _, s := range ServicesForDate(services, day) {
 				got = append(got, s.ID)
 			}
 			if !reflect.DeepEqual(got, tc.want) {
