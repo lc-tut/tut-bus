@@ -218,6 +218,8 @@ export interface components {
       }
       /** @description Explanation to show in place of `intervalRange` when it's absent. */
       note?: string
+      /** @description True when these are extra buses that may run between the fixed times, which stay valid. */
+      onDemand?: boolean
     }
     'Models.StopRef': {
       /** Format: int32 */
