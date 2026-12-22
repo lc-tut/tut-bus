@@ -46,10 +46,10 @@ vercel_redirect_domains  = ["tut-bus.hekuta.net"]
 # ========================================
 # Announcement Banner (optional)
 # ========================================
-vercel_announcement_message   = "年末年始の臨時ダイヤが多く、時刻表更新が追いついておりません。掲載されているのは通常ダイヤのみです。実際の運行状況は、バス停の掲示または公式サイトをご確認ください。"
+vercel_announcement_message   = "臨時ダイヤの反映には時間がかかる場合があります。実際の運行状況は、バス停の掲示または公式サイトをご確認ください。"
 vercel_announcement_title     = "時刻表更新について"
 vercel_announcement_type      = "warning"
-vercel_announcement_link_url  = "https://www.teu.ac.jp/campus/access/index.html"
+vercel_announcement_link_url  = "https://www.teu.ac.jp/access/hachioji.html#bus"
 vercel_announcement_link_text = "公式サイトで確認"
 
 # Google Analytics (optional)
