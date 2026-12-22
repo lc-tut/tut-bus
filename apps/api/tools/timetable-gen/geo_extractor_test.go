@@ -108,8 +108,13 @@ func TestExtractGeo_Fixtures(t *testing.T) {
 					t.Errorf("table[%d] valid = (%q,%q), want (%q,%q)", i, table.ValidFrom, table.ValidTo, want.validFrom, want.validTo)
 				}
 
-				if len(table.Segments) != 1 || table.Segments[0].Type != "fixed" {
-					t.Fatalf("table[%d]: expected exactly one fixed segment, got %+v", i, table.Segments)
+				if len(table.Segments) == 0 || table.Segments[0].Type != "fixed" {
+					t.Fatalf("table[%d]: expected a leading fixed segment, got %+v", i, table.Segments)
+				}
+				for _, seg := range table.Segments[1:] {
+					if !seg.OnDemand {
+						t.Errorf("table[%d]: only on-demand shuttles may follow the fixed segment, got %+v", i, seg)
+					}
 				}
 				rows := table.Segments[0].Rows
 				if len(rows) != want.rowCount {

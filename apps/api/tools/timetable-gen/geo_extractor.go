@@ -7,6 +7,7 @@ import (
 	"fmt"
 	"log"
 	"os/exec"
+	"path/filepath"
 	"time"
 )
 
@@ -14,13 +15,17 @@ import (
 // hung pdfplumber call would otherwise freeze the whole batch.
 const geoExtractTimeout = 30 * time.Second
 
+// noticePrefix marks the lines that timetable-sync.yml copies into the PR.
+const noticePrefix = "要確認: "
+
 const geoExtractScript = "extractor/geo_extract.py"
 
 // geoOutput mirrors geo_extract.py's stdout contract: ExtractedData plus a
-// "warnings" field it doesn't have.
+// "warnings" (reject the PDF) and "notices" (for the reviewer) fields it doesn't have.
 type geoOutput struct {
 	ExtractedData
 	Warnings []string `json:"warnings,omitempty"`
+	Notices  []string `json:"notices,omitempty"`
 }
 
 // ExtractGeo runs the coordinate-based Python extractor and decodes its
@@ -53,6 +58,10 @@ func ExtractGeo(ctx context.Context, pdfPath string) (*ExtractedData, error) {
 	}
 	if len(out.Warnings) > 0 {
 		return nil, fmt.Errorf("geo_extract.py が異常を検知しました: %v", out.Warnings)
+	}
+
+	for _, notice := range out.Notices {
+		fmt.Printf("  %s%s: %s\n", noticePrefix, filepath.Base(pdfPath), notice)
 	}
 
 	return &out.ExtractedData, nil
