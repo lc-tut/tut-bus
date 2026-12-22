@@ -11,6 +11,7 @@ import {
   AlertDialogHeader,
   AlertDialogTitle,
 } from '@/components/ui/alert-dialog'
+import { OnDemandShuttleRow } from '@/components/timetable/on-demand-shuttle-row'
 import { Badge } from '@/components/ui/badge'
 import { Button } from '@/components/ui/button'
 import { Card } from '@/components/ui/card'
@@ -63,6 +64,7 @@ interface CachedShuttleSegment {
   endTime: string
   intervalRange?: { min: number; max: number }
   note?: string
+  onDemand?: boolean
 }
 
 interface FlatBusEntry {
@@ -71,7 +73,14 @@ interface FlatBusEntry {
   destinationId: number
   destinationName: string
   segmentType: 'fixed' | 'shuttle'
-  shuttleInfo?: { startTime: string; endTime: string; min?: number; max?: number; note?: string }
+  shuttleInfo?: {
+    startTime: string
+    endTime: string
+    min?: number
+    max?: number
+    note?: string
+    onDemand?: boolean
+  }
 }
 
 interface CachedGroupEntry {
@@ -643,7 +652,10 @@ function OfflineTimetableTable({
   entries: FlatBusEntry[]
   fullTable?: boolean
 }) {
-  const displayEntries = fullTable ? entries : entries.slice(0, 3)
+  const hasMultipleDestinations = new Set(entries.map((e) => e.destinationId)).size > 1
+  const displayEntries = fullTable
+    ? entries
+    : entries.filter((e) => !e.shuttleInfo?.onDemand).slice(0, 3)
 
   return (
     <div className="flex-1 flex flex-col min-h-[210px] justify-between">
@@ -660,7 +672,7 @@ function OfflineTimetableTable({
         </TableHeader>
         <TableBody>
           {displayEntries.map((bus, idx) => (
-            <OfflineBusRow key={idx} bus={bus} />
+            <OfflineBusRow key={idx} bus={bus} showDestination={hasMultipleDestinations} />
           ))}
         </TableBody>
       </Table>
@@ -696,7 +708,7 @@ function OfflineTimetableTable({
               </TableHeader>
               <TableBody>
                 {entries.map((bus, idx) => (
-                  <OfflineBusRow key={idx} bus={bus} />
+                  <OfflineBusRow key={idx} bus={bus} showDestination={hasMultipleDestinations} />
                 ))}
               </TableBody>
             </Table>
@@ -716,7 +728,18 @@ function OfflineTimetableTable({
 
 // ─── バス行 ───
 
-function OfflineBusRow({ bus }: { bus: FlatBusEntry }) {
+function OfflineBusRow({ bus, showDestination }: { bus: FlatBusEntry; showDestination: boolean }) {
+  if (bus.shuttleInfo?.onDemand) {
+    const { startTime, endTime, min, max, note } = bus.shuttleInfo
+    const intervalRange = min != null && max != null ? { min, max } : undefined
+    return (
+      <OnDemandShuttleRow
+        range={{ startTime, endTime, intervalRange, note }}
+        destinationName={showDestination ? bus.destinationName : undefined}
+      />
+    )
+  }
+
   const isShuttle = bus.segmentType === 'shuttle'
   return (
     <TableRow
@@ -833,7 +856,7 @@ async function findCachedDates(): Promise<CachedDateEntry[]> {
           for (const seg of data.segments) {
             if (seg.segmentType === 'fixed') {
               busCount += seg.times?.length ?? 0
-            } else {
+            } else if (!seg.onDemand) {
               busCount += 1
             }
           }
@@ -980,7 +1003,7 @@ function countBuses(data: CachedTimetable): number {
   for (const seg of data.segments) {
     if (seg.segmentType === 'fixed') {
       count += seg.times.length
-    } else {
+    } else if (!seg.onDemand) {
       count += 1
     }
   }
@@ -1014,6 +1037,7 @@ function flattenTimetable(data: CachedTimetable): FlatBusEntry[] {
           min: seg.intervalRange?.min,
           max: seg.intervalRange?.max,
           note: seg.note,
+          onDemand: seg.onDemand,
         },
       })
     }
@@ -1024,7 +1048,10 @@ function flattenTimetable(data: CachedTimetable): FlatBusEntry[] {
       const [h, m] = t.split(':').map(Number)
       return h * 60 + m
     }
-    return toMin(a.departureTime) - toMin(b.departureTime)
+    return (
+      toMin(a.departureTime) - toMin(b.departureTime) ||
+      Number(!!b.shuttleInfo?.onDemand) - Number(!!a.shuttleInfo?.onDemand)
+    )
   })
 
   return entries

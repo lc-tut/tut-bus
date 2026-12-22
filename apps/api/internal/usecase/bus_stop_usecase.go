@@ -209,6 +209,9 @@ func (u *busStopUseCase) createBusStopSegments(services []domain.ServiceData, bu
 				if s.Note != "" {
 					shuttleSegment.Note = &s.Note
 				}
+				if s.OnDemand {
+					shuttleSegment.OnDemand = &s.OnDemand
+				}
 
 				var segment oapi.ModelsBusStopSegment
 				if err := segment.FromModelsShuttleSegment(shuttleSegment); err != nil {

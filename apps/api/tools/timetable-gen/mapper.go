@@ -74,6 +74,9 @@ func buildSegments(segs []ExtractedSegment, cond SegmentCondition, depCol, arrCo
 
 	var result []ServiceSegment
 	for i, seg := range expanded {
+		if seg.OnDemand {
+			seg = resolveOnDemand(seg, depCol)
+		}
 		if seg.Type == "shuttle" && (seg.StartTime == "" || seg.EndTime == "") {
 			seg.StartTime = lastDepTime(expanded, i, depCol)
 			seg.EndTime = firstDepTime(expanded, i, depCol)
@@ -86,6 +89,19 @@ func buildSegments(segs []ExtractedSegment, cond SegmentCondition, depCol, arrCo
 		result = append(result, toServiceSegment(seg, cond, depCol, arrCol))
 	}
 	return result
+}
+
+// resolveOnDemand fills the time range from the rows the shuttle covers and
+// splits "状況によりシャトル運行（約3～5分間隔）" into note and interval.
+func resolveOnDemand(seg ExtractedSegment, depCol int) ExtractedSegment {
+	if len(seg.Rows) > 0 {
+		seg.StartTime = normalizeTime(rowCol(seg.Rows[0], depCol))
+		seg.EndTime = normalizeTime(rowCol(seg.Rows[len(seg.Rows)-1], depCol))
+	}
+	seg.IntervalMin, seg.IntervalMax = parseInterval(seg.Note)
+	note, _, _ := strings.Cut(seg.Note, "シャトル運行")
+	seg.Note = strings.TrimSpace(note)
+	return seg
 }
 
 // shuttleNoteCol is the column index where Gemini puts the interval note for "～" rows.
@@ -213,6 +229,7 @@ func toServiceSegment(seg ExtractedSegment, cond SegmentCondition, depCol, arrCo
 			Condition:   cond,
 			StartTime:   seg.StartTime,
 			EndTime:     seg.EndTime,
+			OnDemand:    seg.OnDemand,
 		}
 		if seg.IntervalMin > 0 || seg.IntervalMax > 0 {
 			s.Interval = &Interval{Min: seg.IntervalMin, Max: seg.IntervalMax}

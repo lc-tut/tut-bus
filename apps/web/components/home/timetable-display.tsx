@@ -20,8 +20,9 @@ import { Table, TableBody, TableHead, TableHeader, TableRow } from '@/components
 import { components } from '@/generated/oas'
 import { useIsDesktop } from '@/lib/hooks/use-is-desktop'
 import { DisplayBusInfo } from '@/lib/types/timetable'
-import { getBusStatus } from '@/lib/utils/timetable'
+import { getBusStatus, isOnDemandShuttle } from '@/lib/utils/timetable'
 import { FaArrowRight, FaClock, FaMapMarkerAlt } from 'react-icons/fa'
+import { OnDemandShuttleRow } from '../timetable/on-demand-shuttle-row'
 import { Badge } from '../ui/badge'
 import { Button } from '../ui/button'
 import { BusRow } from './bus-row'
@@ -92,6 +93,9 @@ export function TimetableDisplay({
         </thead>
         <TableBody>
           {buses.map((bus, idx) => {
+            if (isOnDemandShuttle(bus) && bus.shuttleTimeRange) {
+              return <OnDemandShuttleRow key={idx} range={bus.shuttleTimeRange} />
+            }
             const busStatus = getBusStatus(bus.departureTime, idx, buses, now)
             return <BusRow key={idx} bus={bus} busStatus={busStatus} index={idx} />
           })}

@@ -68,12 +68,18 @@ export const generateDisplayBuses = (
           endTime: segment.endTime,
           intervalRange: segment.intervalRange,
           note: segment.note,
+          onDemand: segment.onDemand,
         },
       })
     }
   }
 
-  displayBuses.sort((a, b) => toMinutes(a.departureTime) - toMinutes(b.departureTime))
+  // 増便の案内は、対象の最初の便のすぐ上に出す
+  displayBuses.sort(
+    (a, b) =>
+      toMinutes(a.departureTime) - toMinutes(b.departureTime) ||
+      Number(isOnDemandShuttle(b)) - Number(isOnDemandShuttle(a))
+  )
 
   // ソート後に目的地ごとにグループ化して、その日全体での最初と最後のバスを特定する
   if (displayBuses.length > 0) {
@@ -81,6 +87,7 @@ export const generateDisplayBuses = (
     const busesByDestination: { [key: string]: DisplayBusInfo[] } = {}
 
     displayBuses.forEach((bus) => {
+      if (isOnDemandShuttle(bus)) return
       const destId = bus.destination.stopId.toString()
       if (!busesByDestination[destId]) {
         busesByDestination[destId] = []
@@ -192,9 +199,25 @@ export const getShuttleSegments = (
   return generateDisplayBuses(busStopGroups, timetableData, selectedDestinationGroupId).filter(
     (bus) =>
       bus.segmentType === 'shuttle' &&
+      !isOnDemandShuttle(bus) &&
       Number(bus.departure.stopId) === selectedDepartureGroupId &&
       Number(bus.destination.stopId) === selectedDestinationGroupId
   )
+}
+
+/**
+ * 時刻表の便に加えて状況により運行される増便かどうか。
+ * 個別の便ではなく案内なので、便数や始発・終発には数えない。
+ */
+export const isOnDemandShuttle = (bus: DisplayBusInfo): boolean =>
+  bus.shuttleTimeRange?.onDemand === true
+
+// 増便の案内文（例: "8:09〜8:42 は状況により増便（約3～5分間隔）"）
+export const formatOnDemandShuttle = (
+  range: NonNullable<DisplayBusInfo['shuttleTimeRange']>
+): string => {
+  const interval = range.intervalRange ? `（${formatShuttleInterval(range)}）` : ''
+  return `${range.startTime}〜${range.endTime} は${range.note || '状況により'}増便${interval}`
 }
 
 // シャトル便の間隔表示テキスト。intervalRange が無ければ note、それも無ければ既定文言にフォールバックする
