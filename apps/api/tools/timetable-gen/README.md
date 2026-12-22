@@ -45,8 +45,10 @@ go run . sync
 ```
 
 1. TUT サイトをスクレイプして新規・更新 PDF を取得
-2. 期限切れ JSON を `archived/` に移動
-3. 新規 PDF ごとに JSON を生成して `data/services/` に出力
+2. 新規 PDF ごとに JSON を生成して `data/services/` に出力
+3. 期限切れ JSON を `archived/` に移動
+
+時刻表 PDF のリンクが 1 件も見つからない場合はエラーで終了します（サイト移転を「更新なし」と取り違えないため）。取得先は `fetcher.go` の `timetablePageURL` です。
 
 ローカル Docker の API を自動再起動する場合:
 
